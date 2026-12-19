@@ -34,7 +34,17 @@ This log records how I used the Code0 VS Code extension while building ConfigDri
 - **Outcome:** Step 3 works and is pushed to GitHub.
 - **Screenshot:** screenshots/code0-entry-3.png (to add)
 
-## Entry 4: [short title]
+## Entry 4: Step 4 (Snapshot model, snapshot routes, project delete cleanup)
+- **Date/time:** 19 Dec 2026, evening
+- **Task:** Save and list snapshots (the key names of one environment) for a project, and make deleting a project also delete its snapshots.
+- **What I asked Code0:** To read PROJECT_CONTEXT.md and give a plan first, covering the project check, input validation, the `?environment=` filter, the index, deletion order and manual tests. After I approved the plan, I asked it to implement it, with no new dependencies and no access to `server/.env`.
+- **What Code0 suggested or explained:** The plan used hand-written validation instead of zod, and deleted snapshots before the project. I asked for two changes: an empty `keys` list returns 400, and each key is limited to 100 characters (an empty snapshot would make every key look missing; the limit keeps the request size bounded). I took both changes from a review of the plan with Claude. Code0 updated the plan and then built `models/Snapshot.js`, `controllers/snapshotController.js`, and changes to `routes/projects.js` and `controllers/projectController.js`.
+- **What I verified myself:** I ran curl tests against my Atlas database. Saving "Prod" with spaces stored it as `prod` (201), and saving `dev` also worked (201). Listing returned the newest first (dev), and `?environment=PROD` returned only prod. An unknown environment returned `[]`. I also got the expected 400 or 404 for: an empty filter, a bad id, an unused project id, no body, a blank environment, keys sent as a string, an empty keys list, a key like `A=1` (the message named the position, `keys[0]`, and did not repeat the text) and a duplicate key. After deleting the project (204), listing its snapshots returned 404.
+- **Issues or changes I made:** My first test run used a placeholder instead of the real project id, so the server correctly answered 400 "Invalid project id". I re-ran the tests with the real id from the create response.
+- **Outcome:** Step 4 works and is pushed to GitHub.
+- **Screenshot:** screenshots/code0-entry-4.png (to add)
+
+## Entry 5: [short title]
 - **Date/time:**
 - **Task:**
 - **What I asked Code0:**
