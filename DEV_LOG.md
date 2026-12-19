@@ -44,7 +44,17 @@ This log records how I used the Code0 VS Code extension while building ConfigDri
 - **Outcome:** Step 4 works and is pushed to GitHub.
 - **Screenshot:** screenshots/code0-entry-4.png (to add)
 
-## Entry 5: [short title]
+## Entry 5: Step 5 (compare logic, compare route, check route, tests)
+- **Date/time:** 19 Dec 2026, evening
+- **Task:** Read the newest snapshot of each environment and report which keys are missing where, with a route for the full comparison and a route that gives a pass or fail for one pair of environments.
+- **What I asked Code0:** To read PROJECT_CONTEXT.md and give a plan first, covering the compare functions, how the newest snapshot per environment is fetched, the response shapes, edge cases, error cases, tests and manual curl tests. After I approved the plan, I asked it to implement it with no new dependencies.
+- **What Code0 suggested or explained:** The compare logic goes in pure functions (`services/compare.js`) that never touch the database, so they can be tested without MongoDB. Newest snapshots come from one MongoDB aggregation for compare and two `findOne` queries for check, both using the existing index. It asked whether the compare result should list every key or only drifted ones. I answered "every key" (after reviewing the plan with Claude), because the comparison table in the client needs all of them. It then built `compare.js`, `compareController.js`, `compare.test.js`, the two routes, and changed `snapshotController.js` to share two helpers.
+- **What I verified myself:** I ran curl tests against my Atlas database. Compare with no snapshots returned empty lists (200). With dev and prod snapshots it showed `REDIS_URL` missing in prod with `keysWithDrift: 1`. Check dev to prod returned `pass: false`, and check PROD to Dev (different case) returned `pass: true` with `REDIS_URL` as an extra key. Missing, empty, repeated or same-environment parameters returned 400, an environment with no snapshot returned 404, and a bad or unused project id returned 400 or 404. I also re-ran three Step 4 error cases to confirm the earlier messages did not change. Claude ran the automated tests during review: 13 of 13 passed.
+- **Issues or changes I made:** None to Code0's code. My helper command to read the project id failed in Git Bash on Windows (a shell problem with piped input), so I used `grep` and `cut` instead.
+- **Outcome:** Step 5 works. The core comparison feature is done on the server.
+- **Screenshot:** screenshots/code0-entry-5.png (to add)
+
+## Entry 6: [short title]
 - **Date/time:**
 - **Task:**
 - **What I asked Code0:**
