@@ -1,4 +1,5 @@
 import { Project } from '../models/Project.js';
+import { Snapshot } from '../models/Snapshot.js';
 import { httpError } from '../middleware/errorHandler.js';
 
 export async function createProject(req, res) {
@@ -20,6 +21,8 @@ export async function getProject(req, res) {
 }
 
 export async function deleteProject(req, res) {
+  // Snapshots go first, so a failure never leaves them without a project
+  await Snapshot.deleteMany({ project: req.params.id });
   const project = await Project.findByIdAndDelete(req.params.id);
   if (!project) throw httpError(404, 'Project not found');
   res.status(204).end();
