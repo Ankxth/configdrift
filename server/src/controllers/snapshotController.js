@@ -6,16 +6,16 @@ const KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MAX_KEY_LENGTH = 100;
 const MAX_KEYS = 500;
 
-async function requireProject(id) {
+export async function requireProject(id) {
   const found = await Project.exists({ _id: id });
   if (!found) throw httpError(404, 'Project not found');
 }
 
-function cleanEnvironment(value) {
-  if (typeof value !== 'string') throw httpError(400, 'environment must be a single text value');
+export function cleanEnvironment(value, field = 'environment') {
+  if (typeof value !== 'string') throw httpError(400, `${field} must be a single text value`);
   const environment = value.trim().toLowerCase();
   if (environment.length < 1 || environment.length > 30) {
-    throw httpError(400, 'environment must be 1 to 30 characters');
+    throw httpError(400, `${field} must be 1 to 30 characters`);
   }
   return environment;
 }
