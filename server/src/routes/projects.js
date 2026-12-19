@@ -7,6 +7,7 @@ import {
   getProject,
   deleteProject,
 } from '../controllers/projectController.js';
+import { createSnapshot, listSnapshots } from '../controllers/snapshotController.js';
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.param('id', (req, res, next, id) => {
 
 router.route('/').post(createProject).get(listProjects);
 router.route('/:id').get(getProject).delete(deleteProject);
+router.route('/:id/snapshots').post(createSnapshot).get(listSnapshots);
 
 export default router;

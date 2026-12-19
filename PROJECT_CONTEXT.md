@@ -57,7 +57,7 @@ Check response:
 
 ## Validation and errors
 - Invalid ObjectId: 400. Project not found: 404. Unknown route: 404 in the same error format.
-- Key names must match `^[A-Za-z_][A-Za-z0-9_]*$`, be unique, and there can be at most 500.
+- Key names must match `^[A-Za-z_][A-Za-z0-9_]*$`, be at most 100 characters, and be unique. A snapshot has at least 1 and at most 500 keys (an empty list is rejected with 400, because an empty snapshot is most likely a mistake and would make every key look missing).
 - A central Express error handler turns validation errors, bad ids and unexpected failures into the error format. Unexpected errors return 500 with a generic message and log the real one on the server.
 - Compare logic lives in `server/src/services/compare.js` as pure functions (no database access), so they are easy to test.
 
@@ -108,3 +108,4 @@ Login and users, editing snapshots, storing values, a drift timeline (only if ti
 No authentication, so anyone with the URL can see all projects. Database access on Atlas is open to all IPs for development.
 Mongoose converts numbers and booleans to text for string fields, so `"name": 12345` is saved as `"12345"`. Strict type checks would need `zod`.
 Project names are not unique. Projects are identified by their id, so two projects can share a name.
+Keys with dots or dashes (for example `my-key`) are not accepted, because the key pattern only allows letters, digits and underscores.
