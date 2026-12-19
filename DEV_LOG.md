@@ -24,7 +24,17 @@ This log records how I used the Code0 VS Code extension while building ConfigDri
 - **Outcome:** Plan approved for implementation.
 - **Screenshot:** screenshots/code0-entry-2.png (to add)
 
-## Entry 3: [short title]
+## Entry 3: Building Step 3 (Project model, routes and central error handling)
+- **Date/time:** 19 Dec 2026, evening
+- **Task:** Implement the approved Step 3 plan: split `app.js` from `index.js`, add error handling, the Project model and the project routes.
+- **What I asked Code0:** To implement only the approved plan, one task at a time, with syntax and import checks, without touching `server/.env` or adding dependencies.
+- **What Code0 suggested or explained:** It wrote `app.js`, `index.js`, `models/Project.js`, `routes/projects.js`, `controllers/projectController.js`, `middleware/notFound.js` and `middleware/errorHandler.js`. It also asked its PR reviewer and security reviewer to read the code.
+- **What I verified myself:** I ran the requests against my Atlas database with curl: create (201, name trimmed from `"  My Shop API  "`), list, get by id (200), a valid but unused id (404 "Project not found"), delete (204) and delete again (404). I also read each file against PROJECT_CONTEXT.md. Claude separately sent bad-input requests to the app without a database (bad id 400, missing or too short or too long name 400, description over 300 characters 400, broken JSON 400, body over 100 KB 413, unknown route 404), and all returned the expected status and error format.
+- **Issues or changes I made:** Code0 reported "verification did not pass" twice and did not commit. The first was because the plan checked `Project.js` before that file was created in the second task. The second was a quoting problem running `node -e` through PowerShell, and the same check passed when re-run. I committed the work myself and added `.code0/` to `.gitignore`.
+- **Outcome:** Step 3 works and is pushed to GitHub.
+- **Screenshot:** screenshots/code0-entry-3.png (to add)
+
+## Entry 4: [short title]
 - **Date/time:**
 - **Task:**
 - **What I asked Code0:**
