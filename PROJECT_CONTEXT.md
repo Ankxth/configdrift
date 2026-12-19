@@ -49,6 +49,8 @@ Compare response:
   "summary": { "totalKeys": 14, "keysWithDrift": 1 }
 }
 ```
+In the compare response, `keys` lists every key, including keys present in all environments (their `missingIn` is an empty list). `totalKeys` is the number of keys listed. The example above is shortened.
+
 Check response:
 ```json
 { "base": "dev", "target": "prod", "pass": false, "missingInTarget": ["REDIS_URL"], "extraInTarget": [] }
