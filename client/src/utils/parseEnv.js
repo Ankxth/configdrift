@@ -19,47 +19,54 @@ function opensBlock(text) {
   return start !== -1 && !text.includes('-----END', start);
 }
 
+// True when only spaces or a comment follow a closing quote
+function isCleanEnding(text) {
+  const rest = text.trim();
+  return rest === '' || rest.startsWith('#');
+}
+
 export function parseEnv(text) {
   const keys = new Set();
   const duplicates = new Set();
   const invalidLines = new Set();
 
   let openQuote = null; // set while inside a quoted value
+  let quoteLine = 0; // line where that quote started
   let inBlock = false; // true while inside a private key block
-  let openedOn = 0; // line where that quote or block started
-  let distrust = false; // set by a line with no "=", cleared by a blank line
+  let blockLine = 0; // line where that block started
+  let distrust = false; // set by stray text, cleared by a blank line
   let continued = false; // the line before ended with a backslash
 
-  // \uFEFF is the byte order mark
-  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
+  // \uFEFF is the byte order mark. \r*\n stops \r\r\n from looking like a blank line
+  const lines = text.replace(/^\uFEFF/, '').split(/\r*\n|\r/);
 
   for (const [index, rawLine] of lines.entries()) {
     const lineNumber = index + 1;
+
+    // Block markers count on every line, even inside quotes or comments
+    const wasInBlock = inBlock;
+    if (rawLine.includes('-----BEGIN') || rawLine.includes('-----END')) {
+      inBlock = opensBlock(rawLine);
+      blockLine = lineNumber;
+    }
 
     if (openQuote) {
       const end = findClosingQuote(rawLine, openQuote);
       if (end === -1) continue;
       openQuote = null;
-      const rest = rawLine.slice(end + 1).trim();
       // Text after the closing quote means we cannot tell where the value ends
-      if (rest !== '' && !rest.startsWith('#')) {
+      if (!isCleanEnding(rawLine.slice(end + 1))) {
         invalidLines.add(lineNumber);
         break;
-      }
-      inBlock = opensBlock(rest);
-      openedOn = lineNumber;
-      continue;
-    }
-
-    if (inBlock) {
-      if (rawLine.includes('-----END')) {
-        inBlock = opensBlock(rawLine);
-        openedOn = lineNumber;
       }
       continue;
     }
 
     const line = rawLine.trim();
+    if (wasInBlock) {
+      continued = line.endsWith('\\');
+      continue;
+    }
     if (line === '') {
       distrust = false;
       continued = false;
@@ -67,8 +74,9 @@ export function parseEnv(text) {
     }
     if (line.startsWith('#')) {
       continued = continued && line.endsWith('\\');
-      inBlock = opensBlock(line);
-      openedOn = lineNumber;
+      // A commented-out value may continue on lines that are not commented out
+      const quoted = line.match(/=\s*(["'`].*)/)?.[1];
+      if (quoted && findClosingQuote(quoted.slice(1), quoted[0]) === -1) distrust = true;
       continue;
     }
 
@@ -77,42 +85,41 @@ export function parseEnv(text) {
 
     const assignment = line.replace(/^export\s+/, '');
     const equals = assignment.indexOf('=');
-    if (equals === -1) {
-      invalidLines.add(lineNumber);
-      inBlock = opensBlock(assignment);
-      openedOn = lineNumber;
-      // A block is skipped as a whole, so only other stray text starts the distrust
-      if (!inBlock) distrust = true;
-      continue;
-    }
+    // A line that starts with a quote is a value written on its own line
+    const isAssignment = equals !== -1 && !QUOTES.includes(assignment[0]);
+    const name = isAssignment ? assignment.slice(0, equals).trim() : '';
+    // The other forms let us see the quote in  name: "value  and in  $'value
+    const afterName = isAssignment
+      ? assignment.slice(equals + 1)
+      : assignment.replace(/^[\w.-]+:/, '');
+    const value = afterName.trim().replace(/^\$(?=['"])/, '');
 
-    const name = assignment.slice(0, equals).trim();
-    const value = assignment.slice(equals + 1).trim();
-
-    // Quotes and blocks are tracked even when the name is rejected below
+    // Quotes are tracked even when the line is rejected below
     let stop = false;
     if (QUOTES.includes(value[0])) {
       const end = findClosingQuote(value.slice(1), value[0]);
       if (end === -1) {
         openQuote = value[0];
+        quoteLine = lineNumber;
         continued = false;
       } else {
-        const rest = value.slice(end + 2).trim();
-        stop = rest !== '' && !rest.startsWith('#');
-        inBlock = opensBlock(rest);
+        stop = !isCleanEnding(value.slice(end + 2));
       }
-    } else {
-      inBlock = opensBlock(assignment);
     }
-    openedOn = lineNumber;
 
-    const nameOk = KEY_PATTERN.test(name) && name.length <= MAX_KEY_LENGTH;
-    // "==" and an empty value after a lowercase name look like the tail of an encoded secret
-    const valueOk = !value.startsWith('=') && (value !== '' || !/[a-z]/.test(name));
+    if (!isAssignment) {
+      invalidLines.add(lineNumber);
+      // A block is skipped as a whole, so only other stray text starts the distrust
+      if (!inBlock) distrust = true;
+    } else {
+      const nameOk = KEY_PATTERN.test(name) && name.length <= MAX_KEY_LENGTH;
+      // "==" and an empty value after a lowercase name look like the tail of an encoded secret
+      const valueOk = !value.startsWith('=') && (value !== '' || !/[a-z]/.test(name));
 
-    if (distrust || isContinuation || !nameOk || !valueOk) invalidLines.add(lineNumber);
-    else if (keys.has(name)) duplicates.add(name);
-    else keys.add(name);
+      if (distrust || isContinuation || !nameOk || !valueOk) invalidLines.add(lineNumber);
+      else if (keys.has(name)) duplicates.add(name);
+      else keys.add(name);
+    }
 
     if (stop) {
       invalidLines.add(lineNumber);
@@ -121,7 +128,12 @@ export function parseEnv(text) {
   }
 
   // A quote or block that never ended hides the rest of the file
-  if (openQuote || inBlock) invalidLines.add(openedOn);
+  if (openQuote) invalidLines.add(quoteLine);
+  if (inBlock) invalidLines.add(blockLine);
 
-  return { keys: [...keys], duplicates: [...duplicates], invalidLines: [...invalidLines] };
+  return {
+    keys: [...keys],
+    duplicates: [...duplicates],
+    invalidLines: [...invalidLines].sort((a, b) => a - b),
+  };
 }

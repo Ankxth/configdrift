@@ -137,6 +137,26 @@ describe('other unquoted multi-line text', () => {
   });
 });
 
+describe('cases found in security review', () => {
+  const begin = '-----BEGIN KEY-----';
+  const end = '-----END KEY-----';
+
+  test.each([
+    ['block marker in a one-line quote', env(`A="${begin}"`, 'Leak=abc', end), ['A'], []],
+    ['block marker ending a quote', env('A="x', `${begin}"`, 'Leak=abc', end), ['A'], []],
+    ['quote on the line after "="', env('KEY=', '"first', '', 'Leak=def', '"'), ['KEY'], [2]],
+    ['quote after "name:"', env('KEY: "first', '', 'Leak=def', '"'), [], [1]],
+    ['commented-out first line', env('# OLD="line1', 'Leak=def', '"'), [], [2, 3]],
+    ["shell $' quoting", env("A=$'x", 'Leak=def', "'"), ['A'], []],
+    ['doubled carriage return', 'oops\r\r\nLeak=def', [], [1, 2]],
+    ['block that ends and restarts', env(begin, `${end} ${begin}`, 'Leak=1', end), [], [1]],
+    ['comment inside a continuation', env('A=1 \\', '# c \\', 'Leak=2', 'B=1'), ['A', 'B'], [3]],
+    ['backslash before a block', env(`K=${begin}\\`, 'abc\\', end, 'PORT=1'), ['K', 'PORT'], []],
+  ])('%s', (_, text, keys, invalidLines) => {
+    expect(parseEnv(text)).toEqual(result(keys, invalidLines));
+  });
+});
+
 test('no part of a secret appears in the result', () => {
   const text = env(
     'A=LEAK1',
